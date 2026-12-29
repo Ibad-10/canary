@@ -57,7 +57,7 @@ Each loan has two lines. Cross the **cash trap** line and the lender holds back 
 
 ## Demo path
 
-1. `/` is the landing page. Sign in with Clerk.
+1. `/` is the landing page. Open the desk from there.
 2. `/desk` is the summary of the book: 4 red, 2 amber, 6 green.
 3. `/desk/dashboard` has the stress slider. Try +100bp rates and -10% values.
 4. `/desk/loan/[id]` is the deep dive on a loan. Tabs: Overview, Forecast, Why (knowledge graph), Evidence, News, Contract.
@@ -98,7 +98,7 @@ flowchart LR
   GK --> S10
   S10 --> OUT[engine/out JSON]
   OUT -->|engine.sync| DB[(Supabase<br/>Postgres + RLS)]
-  DB --> WEB[Next.js desk<br/>Clerk sign-in]
+  DB --> WEB[Next.js desk]
   WEB -->|stress slider| API[FastAPI<br/>/run /stress /corrections /health]
   API --> ENG
   WEB -->|approve or dismiss<br/>flag as wrong| DB
@@ -183,7 +183,6 @@ Every row says what the tool does for Canary and what happens when it is missing
 | **xAI Grok (grok-4.7)** | Writes the watchlist memo and chase letters as drafts. Every number in a draft is checked against the data. If a draft uses a number it was not given, it is rewritten once, then rejected. Also labels news severity. Groq is used for testing only. |
 | **cognee** | Memory for analyst corrections ("not a concern", "flagged as wrong"). Recalled at the start of every run. The matching signal is ignored for that loan. |
 | **Supabase** (Postgres + RLS) | The contract between the engine and the web. Anyone can read. The desk can only update draft decisions and insert corrections and log steps. Only the engine, with the service key, writes forecasts. |
-| **Clerk** | Sign-in for the desk. |
 | **Next.js, Tailwind, shadcn/ui, Motion, recharts, react-force-graph** | The web desk: pages, charts, the stress slider and the "how we got here" knowledge graph. |
 | **FastAPI** | `POST /run` (re-run the pipeline), `GET /stress` (the slider), `POST /corrections` (store a correction in cognee and Supabase), `GET /health`. If the engine is not running, the slider falls back to an approximate calculation in the browser and says so. |
 | **Cursor, with Claude models** | Used to build it. |
@@ -226,7 +225,7 @@ Canary assists. A person decides.
 
 ## Tech
 
-Python 3 (pandas, numpy, pypdf, httpx) · FastAPI · Next.js 16 (App Router) · TypeScript · Tailwind 4 · shadcn/ui · Motion · recharts · react-force-graph-2d · Clerk · Supabase (Postgres, RLS) ·
+Python 3 (pandas, numpy, pypdf, httpx) · FastAPI · Next.js 16 (App Router) · TypeScript · Tailwind 4 · shadcn/ui · Motion · recharts · react-force-graph-2d · Supabase (Postgres, RLS) ·
 **Cortile** (building data) · **MSCI RCA** (market trend) · **V7 Go** (contract extraction) · **Parallel** (news search) · **xAI Grok** (drafts and news labels) · **cognee** (memory) · Groq (testing only).
 
 ## Project structure
@@ -281,7 +280,7 @@ npm install
 npm run dev                     # http://localhost:3000
 ```
 
-Web environment (`web/.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `NEXT_PUBLIC_ENGINE_URL` (for example `http://localhost:8000`). Clerk keys (`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`) are optional in development. Without them the desk opens in demo mode with no sign-in.
+Web environment (`web/.env.local`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `NEXT_PUBLIC_ENGINE_URL` (for example `http://localhost:8000`). The desk has no sign-in yet, so sign-off and corrections are not saved to Supabase unless you also set `CANARY_DESK_WRITES=on`. Set it only on a private copy: anyone who can open that site can approve memos as the named analyst.
 
 Engine keys are listed by name in `.env.example`: xAI or Groq (`LLM_PROVIDER`), Parallel, V7, cognee and Supabase.
 

@@ -195,8 +195,7 @@ Next.js App Router, TypeScript, Tailwind 4, shadcn/ui, Motion, recharts, `react-
 
 | Route | Shows |
 |---|---|
-| `/` | Landing page: the problem, the partner steps, sign-in |
-| `/sign-in`, `/sign-up` | Clerk |
+| `/` | Landing page: the problem, the partner steps |
 | `/desk` | Summary of the book: red, amber and green counts and the loans to look at first |
 | `/desk/dashboard` | Filters, sector chart, ICR and LTV charts, the stress slider |
 | `/desk/loan/[id]` | Tabs: Overview, Forecast, Why (knowledge graph), Evidence, News, Contract |
@@ -209,7 +208,7 @@ Writing from the browser: approve or dismiss updates `drafts` and adds a `steps`
 
 Stress slider: calls `GET {NEXT_PUBLIC_ENGINE_URL}/stress`. If the engine is not reachable, it computes an approximation in the browser and says so on screen.
 
-Auth: Clerk protects `/desk` when `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` is set. Without it the desk opens in demo mode so the app always starts.
+Auth: the desk has no sign-in. Its server actions write with the service-role key as the named analyst, so they refuse unless `CANARY_DESK_WRITES=on`. Set that only on a private copy.
 
 ## 7. FastAPI
 
