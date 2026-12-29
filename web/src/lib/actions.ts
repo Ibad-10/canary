@@ -7,14 +7,19 @@ const KIND = /^[a-z][a-z0-9_]{0,63}$/;
 const LOAN_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const NOTE_MAX = 1000;
 
-function refuseDemo(): WriteResult | null {
-  return process.env.CANARY_DATA === "demo" ? { ok: false, where: "local", error: "Read-only public demo" } : null;
+// The desk has no sign-in, and these actions write with the service-role key as the named analyst,
+// so database writes stay off unless the person running the app turns them on for a private copy.
+function refuseWrite(): WriteResult | null {
+  if (process.env.CANARY_DATA === "demo") return { ok: false, where: "local", error: "Read-only public demo" };
+  if (process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.CANARY_DESK_WRITES !== "on")
+    return { ok: false, where: "local", error: "Desk writes are off. Set CANARY_DESK_WRITES=on, on a private copy only" };
+  return null;
 }
 
 /** Approve or dismiss a memo draft and add the sign-off line to that run's log. run_id and seq come from the database. */
 export async function decideMemo(draftId: number, decision: string): Promise<WriteResult> {
-  const demo = refuseDemo();
-  if (demo) return demo;
+  const refused = refuseWrite();
+  if (refused) return refused;
   if (!Number.isSafeInteger(draftId) || draftId <= 0) return { ok: false, where: "supabase", error: "Invalid draft id" };
   if (!(DECISIONS as readonly string[]).includes(decision)) return { ok: false, where: "supabase", error: "Invalid decision" };
   const sb = getAdmin();
@@ -41,8 +46,8 @@ export async function decideMemo(draftId: number, decision: string): Promise<Wri
 
 /** Record an analyst correction ("flag as wrong" or "not a concern") against a known loan. */
 export async function addCorrection(loanId: string, signalKind: string, note: string): Promise<WriteResult> {
-  const demo = refuseDemo();
-  if (demo) return demo;
+  const refused = refuseWrite();
+  if (refused) return refused;
   if (typeof loanId !== "string" || !LOAN_ID.test(loanId)) return { ok: false, where: "supabase", error: "Invalid loan id" };
   if (typeof signalKind !== "string" || !KIND.test(signalKind)) return { ok: false, where: "supabase", error: "Invalid signal kind" };
   const text = typeof note === "string" ? note.trim() : "";
