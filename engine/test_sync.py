@@ -1,4 +1,8 @@
 """sync.remap_forecasts: citation ids follow the rows to their new database ids."""
+import json
+
+import pytest
+
 from engine import sync
 
 
@@ -18,3 +22,38 @@ def test_remap_keeps_signal_and_evidence_spaces_apart():
     fc = [{"drivers": [{"signal_ids": [5], "evidence_ids": [5]}]}]
     out = sync.remap_forecasts(fc, {"signals": [5], "evidence": [5]}, {"signals": [50], "evidence": [500]})
     assert out[0]["drivers"][0] == {"signal_ids": [50], "evidence_ids": [500]}
+
+
+def test_remap_covers_chart_events():
+    fc = [{"drivers": [], "metrics": {"icr": {"forecast": [{"events": [{"signal_ids": [1], "evidence_ids": [7]}]}, {}]}, "ltv": None}}]
+    out = sync.remap_forecasts(fc, {"signals": [1], "evidence": [7]}, {"signals": [101], "evidence": [507]})
+    assert out[0]["metrics"]["icr"]["forecast"][0]["events"][0] == {"signal_ids": [101], "evidence_ids": [507]}
+
+
+def _run(tmp_path, monkeypatch, decided):
+    (tmp_path / "runs.json").write_text(json.dumps([{"id": "run-1"}]), encoding="utf-8")
+    monkeypatch.setenv("SUPABASE_URL", "http://db.invalid")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "test")
+    calls = []
+
+    def call(method, url, **kw):
+        calls.append(method)
+        return [{"id": 1}] if method == "GET" and decided else []
+
+    monkeypatch.setattr(sync, "_call", call)
+    return calls
+
+
+def test_push_keeps_analyst_decisions(tmp_path, monkeypatch):
+    calls = _run(tmp_path, monkeypatch, decided=True)
+    with pytest.raises(RuntimeError, match="analyst decision"):
+        sync.push(str(tmp_path))
+    assert calls == ["GET"]  # refused before anything was written or deleted
+    sync.push(str(tmp_path), force=True)
+    assert "DELETE" in calls
+
+
+def test_push_resyncs_an_undecided_run(tmp_path, monkeypatch):
+    calls = _run(tmp_path, monkeypatch, decided=False)
+    sync.push(str(tmp_path))
+    assert "DELETE" in calls

@@ -3,10 +3,11 @@ import { useMemo, useState } from "react";
 import { Database, FileText, Flag, Globe, LineChart, List, X } from "lucide-react";
 import type { Evidence, Forecast, Signal, Source } from "@/lib/types";
 import { sourceLabel, valueUnit } from "@/lib/calc";
-import { evidenceName, humanise, plainEffect, signalName, shortDate } from "@/lib/labels";
+import { canSuppress, evidenceName, humanise, plainEffect, signalName, shortDate } from "@/lib/labels";
 import { addCorrection } from "@/lib/actions";
 import type { WriteResult } from "@/lib/author";
 import { useToast } from "./Toast";
+import { Sheet, SheetContent, SheetTitle } from "./ui/sheet";
 
 type Row = { key: string; cat: string; finding: string; sub: string; value: string; why: string; label: string; source: Source; signalKind: string; hot: boolean };
 const ICON = { db: Database, list: List, url: Globe, doc: FileText, msci: LineChart } as const;
@@ -71,7 +72,7 @@ export default function EvidenceTable({ loanId, persist, readOnly = false, forec
       ? await addCorrection(loanId, open.signalKind, note.trim() || `Flagged as wrong: ${open.finding}`.slice(0, 1000)).catch((e: Error) => ({ ok: false, where: "supabase", error: e.message }))
       : { ok: true, where: "local" };
     setBusy(false);
-    show(r.ok ? (r.where === "supabase" ? "Correction saved to Canary's memory" : "Correction noted (sample mode, no database connected)") : `Could not save: ${r.error}`, r.ok);
+    show(r.ok ? (r.where === "supabase" ? (canSuppress(open.signalKind) ? "Correction saved to Canary's memory" : "Note saved. It will not change the forecast") : "Correction noted (sample mode, no database connected)") : `Could not save: ${r.error}`, r.ok);
     if (r.ok) { setOpen(null); setNote(""); }
   }
 
@@ -115,14 +116,12 @@ export default function EvidenceTable({ loanId, persist, readOnly = false, forec
           <button className="ml-auto underline hover:text-ink" onClick={() => setAll(!all)}>{all ? "Show fewer" : "Show all"}</button>
         </div>
       )}
-      <div className={`fixed inset-0 bg-ink/20 z-40 transition-opacity ${open ? "opacity-100" : "opacity-0 pointer-events-none"}`} onClick={() => setOpen(null)} />
-      <aside className="fixed top-0 right-0 bottom-0 w-[min(420px,100vw)] bg-white border-l border-line z-50 flex flex-col transition-transform duration-[450ms]"
-        style={{ transform: open ? "none" : "translateX(105%)", boxShadow: "-24px 0 48px -24px rgba(30,29,26,.25)", transitionTimingFunction: "var(--ease)" }}
-        role="dialog" aria-modal="true" aria-label="Source" aria-hidden={!open}>
+      <Sheet open={open !== null} onOpenChange={(o) => { if (!o) setOpen(null); }}>
+        <SheetContent showCloseButton={false} className="gap-0 border-line bg-white text-ink data-[side=right]:w-[min(420px,100vw)] data-[side=right]:sm:max-w-none">
         {open && (
           <>
             <div className="flex items-center gap-2 px-6 h-14 border-b border-line">
-              <span className="text-[12px] text-sub">Source</span><span className="pill p-neutral">{open.label}</span>
+              <SheetTitle className="font-sans text-[12px] font-normal text-sub">Source</SheetTitle><span className="pill p-neutral">{open.label}</span>
               <button className="ml-auto btn btn-ghost !w-8 !px-0 justify-center" onClick={() => setOpen(null)} aria-label="Close source"><X className="w-4 h-4" aria-hidden="true" /></button>
             </div>
             <div className="p-6 overflow-y-auto flex-1">
@@ -148,7 +147,8 @@ export default function EvidenceTable({ loanId, persist, readOnly = false, forec
             </div>
           </>
         )}
-      </aside>
+        </SheetContent>
+      </Sheet>
       {toast}
     </section>
   );

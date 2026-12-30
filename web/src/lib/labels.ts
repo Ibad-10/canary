@@ -80,6 +80,10 @@ export const SIGNAL_NAME: Record<string, string> = {
   news: "News",
   market: "Market trend (MSCI RCA)",
 };
+/** Signals an analyst can switch off for a loan. Keep in step with SUPPRESSIBLE in engine/forecast.py. */
+const SUPPRESSIBLE = new Set(["vacancy", "sc_overspend", "emergency_tickets", "reopened_tickets", "arrears", "compliance_overdue", "ews_remediation"]);
+export const canSuppress = (kind: string) => SUPPRESSIBLE.has(kind);
+
 export const signalName = (k: string) => SIGNAL_NAME[k] ?? humanise(k);
 
 export const EVIDENCE_NAME: Record<string, string> = {

@@ -139,7 +139,7 @@ def main(argv=None):
 
     s = now_iso()
     contracts = sorted((ROOT / "engine" / "contracts").glob("*.pdf"))
-    got, errs, checks = 0, [], []
+    got, errs, checks, tools = 0, [], [], []
     for path in contracts:
         match = [l for l in loans if l["id"].lower() in path.stem.lower()] or \
                 [l for l in loans if l["sector"].lower() in path.stem.lower()]
@@ -154,14 +154,15 @@ def main(argv=None):
                         match[0]["covenants"][key] = v * 100 if not key.startswith("icr") and v <= 1.5 else v
             match[0]["contract_file"] = str(path.relative_to(ROOT)).replace("\\", "/")
             got += 1
+            tools.append((terms.get("source") or {}).get("tool") or "unknown tool")
             checks += [f"{path.name}: {c}" for c in (terms.get("checks") or [])]
         elif err:
             errs.append(err)
-    extract_detail = (f"covenants read from {got} contract PDF(s)" if got else
+    extract_detail = (f"covenants read from {got} contract PDF(s) with {', '.join(sorted(set(tools)))}" if got else
                       f"hand-typed covenant terms used ({len(contracts)} PDFs found{'; ' + errs[0] if errs else ''})")
     if checks:
         extract_detail += "; flags: " + "; ".join(checks)[:400]
-    step("Extract covenants", "V7 Go", "done" if got else "fallback", extract_detail, s)
+    step("Extract covenants", "V7 Go", "done" if got and set(tools) == {"V7 Go"} else "fallback", extract_detail, s)
 
     s = now_iso()
     sigs, _, _ = compute(loans, AS_OF)
@@ -220,8 +221,9 @@ def main(argv=None):
     s = now_iso()
     corrections, err = integration("memory", "recall", [l["id"] for l in loans])
     corrections = corrections or []
+    applied = sum(c.get("signal_kind") in F.SUPPRESSIBLE for c in corrections)
     step("Recall corrections", "cognee", "done" if err is None else "fallback",
-         f"{len(corrections)} analyst correction(s) applied" if err is None else f"no memory ({err})", s)
+         f"{applied} of {len(corrections)} analyst correction(s) applied" + ("" if applied == len(corrections) else "; the rest are notes on signals the engine cannot switch off") if err is None else f"no memory ({err})", s)
 
     s = now_iso()
     hooks = {"market": market, "news": news, "corrections": corrections, "evidence_ids": ev_ids}

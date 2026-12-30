@@ -43,9 +43,13 @@ async function fromSupabase(): Promise<Bundle | null> {
       .select("*")
       .eq("mode", "live")
       .order("created_at", { ascending: false })
-      .limit(1);
+      .limit(5);
     if (error || !runs?.length) return null;
-    const run = runs[0] as Run;
+    // forecasts are written last, so a run without any is still syncing or failed part-way: use the one before it
+    const { data: synced, error: e2 } = await sb.from("forecasts").select("run_id").in("run_id", runs.map((r) => r.id));
+    if (e2) throw new Error(`forecasts: ${e2.message}`);
+    const run = runs.find((r) => synced.some((f) => f.run_id === r.id)) as Run | undefined;
+    if (!run) return null;
     const { data: scoreRuns } = await sb
       .from("runs")
       .select("*")

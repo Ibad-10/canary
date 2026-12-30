@@ -5,7 +5,7 @@ import { ArrowUpRight, FileText, Mail } from "lucide-react";
 import { getBundle } from "@/lib/data";
 import { METRICS, detailLine, fmt, fmtCov, gbp, headline, pp } from "@/lib/calc";
 import type { Forecast, Loan, MetricKey, Status } from "@/lib/types";
-import { L, METRIC_NAME, METRIC_TIP, STATUS_COLOR, STATUS_HINT, driverSentence, loanTitle, newsItems, sectorName, shortDate, signalName } from "@/lib/labels";
+import { L, METRIC_NAME, METRIC_TIP, STATUS_COLOR, STATUS_HINT, canSuppress, driverSentence, loanTitle, newsItems, sectorName, shortDate, signalName } from "@/lib/labels";
 import { monthYear } from "@/lib/view";
 import StatusPill from "@/components/StatusPill";
 import CovenantChart from "@/components/CovenantChart";
@@ -57,12 +57,12 @@ export default async function LoanPage({ params, searchParams }: { params: Promi
   const evidence = b.evidence.filter((e) => e.loan_id === id);
   const news = newsItems(evidence, [f]);
   const metricKeys = METRICS.filter((k) => f.metrics[k]);
-  const dismissKind = f.drivers?.[0]?.kind ?? f.breach_metric ?? "loan";
+  const dismissKind = f.drivers?.find((d) => canSuppress(d.kind))?.kind;
   const chase = b.drafts.find((d) => d.kind === "chase" && d.loan_id === id);
   const col = STATUS_COLOR[f.status];
   const v7 = b.steps.find((s) => /v7/i.test(s.owner));
   const file = loan.contract_file ? loan.contract_file.split(/[\\/]/).pop()! : null;
-  const contractSource = file && /\.pdf$/i.test(file) && v7 ? `Extracted by V7 Go from ${file}` : file ? `Terms from ${file}` : "Terms on file";
+  const contractSource = file && /\.pdf$/i.test(file) && v7?.status === "done" ? `Extracted by V7 Go from ${file}` : file ? `Terms from ${file}` : "Terms on file";
 
   /* ---------- tabs ---------- */
   const overview = (
@@ -119,7 +119,7 @@ export default async function LoanPage({ params, searchParams }: { params: Promi
           <p className="text-[13px] text-sub mt-1">{f.status === "red" ? "Move to the red watchlist and ask the borrower for an update." : f.status === "amber" ? "Keep on the watchlist. It is heading for a cash-trap level." : "No action needed. Canary keeps watching."}</p>
           <div className="mt-3 flex flex-col gap-2">
             <Link href={`/desk/memo/${loan.id}`} className="btn btn-dark justify-center"><FileText className="w-4 h-4" aria-hidden="true" />Review the memo</Link>
-            <DismissButton persist={b.source !== "fixture"} readOnly={b.source === "demo"} loanId={loan.id} signalKind={dismissKind} />
+            {dismissKind && <DismissButton persist={b.source !== "fixture"} readOnly={b.source === "demo"} loanId={loan.id} signalKind={dismissKind} label={signalName(dismissKind)} />}
           </div>
           {chase && <p className="text-[12px] text-sub mt-3 flex items-center gap-1.5"><Mail className="w-3 h-3" aria-hidden="true" />Borrower letter drafted, not sent.</p>}
         </section>
