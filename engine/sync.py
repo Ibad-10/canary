@@ -11,7 +11,8 @@ from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 CHUNK = 400
-CHILD = ("signals", "evidence", "steps", "drafts", "forecasts")  # delete order; forecasts re-inserted after remap
+# delete order: forecasts go first and are inserted last, so a run that has forecasts is always complete (web/src/lib/data.ts relies on it)
+CHILD = ("forecasts", "signals", "evidence", "steps", "drafts")
 
 
 def _clean(o):

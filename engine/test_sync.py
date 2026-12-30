@@ -37,7 +37,7 @@ def _run(tmp_path, monkeypatch, decided):
     calls = []
 
     def call(method, url, **kw):
-        calls.append(method)
+        calls.append(method if method != "DELETE" else "DELETE " + url.rsplit("/", 1)[-1].split("?")[0])
         return [{"id": 1}] if method == "GET" and decided else []
 
     monkeypatch.setattr(sync, "_call", call)
@@ -50,10 +50,10 @@ def test_push_keeps_analyst_decisions(tmp_path, monkeypatch):
         sync.push(str(tmp_path))
     assert calls == ["GET"]  # refused before anything was written or deleted
     sync.push(str(tmp_path), force=True)
-    assert "DELETE" in calls
+    assert [c for c in calls if c.startswith("DELETE")][0] == "DELETE forecasts"  # a half-deleted run must not look complete
 
 
 def test_push_resyncs_an_undecided_run(tmp_path, monkeypatch):
     calls = _run(tmp_path, monkeypatch, decided=False)
     sync.push(str(tmp_path))
-    assert "DELETE" in calls
+    assert [c for c in calls if c.startswith("DELETE")][0] == "DELETE forecasts"  # a half-deleted run must not look complete
