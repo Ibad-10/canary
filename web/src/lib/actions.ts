@@ -16,8 +16,8 @@ function refuseWrite(): WriteResult | null {
   return null;
 }
 
-/** Approve or dismiss a memo draft and add the sign-off line to that run's log. run_id and seq come from the database. */
-export async function decideMemo(draftId: number, decision: string): Promise<WriteResult> {
+/** Approve or dismiss a memo draft and add the sign-off line to that run's log. The draft must belong to the run on screen. */
+export async function decideMemo(draftId: number, runId: string, decision: string): Promise<WriteResult> {
   const refused = refuseWrite();
   if (refused) return refused;
   if (!Number.isSafeInteger(draftId) || draftId <= 0) return { ok: false, where: "supabase", error: "Invalid draft id" };
@@ -27,7 +27,7 @@ export async function decideMemo(draftId: number, decision: string): Promise<Wri
 
   const { data: draft, error: e1 } = await sb.from("drafts").select("id, run_id, status").eq("id", draftId).maybeSingle();
   if (e1) return { ok: false, where: "supabase", error: e1.message };
-  if (!draft) return { ok: false, where: "supabase", error: "Draft not found" };
+  if (!draft || draft.run_id !== runId) return { ok: false, where: "supabase", error: "Draft not found" };
   if (draft.status !== "draft") return { ok: false, where: "supabase", error: `Draft already ${draft.status}` };
 
   const now = new Date().toISOString();

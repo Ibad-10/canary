@@ -271,7 +271,7 @@ The web app runs with no keys. It falls back to the synthetic sample data in `we
 pip install -r requirements.txt -r requirements-integrations.txt
 copy .env.example .env          # then fill in your own keys
 python -m engine.pipeline --backtest
-python -m engine.sync           # push results to Supabase
+python -m engine.sync           # push results to Supabase (refuses if the run is already signed off; --force overrides)
 uvicorn engine.api:app --port 8000
 
 # Web

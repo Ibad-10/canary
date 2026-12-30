@@ -6,8 +6,8 @@ import { decideMemo } from "@/lib/actions";
 import { useToast } from "./Toast";
 import { useAuthor } from "@/lib/useAuthor";
 
-export default function MemoDecision({ draftId, status, decidedBy, decidedAt, persist, readOnly = false }: {
-  persist: boolean; readOnly?: boolean; draftId: number; status: string; decidedBy: string | null; decidedAt: string | null;
+export default function MemoDecision({ draftId, runId, status, decidedBy, decidedAt, persist, readOnly = false }: {
+  persist: boolean; readOnly?: boolean; draftId: number; runId: string; status: string; decidedBy: string | null; decidedAt: string | null;
 }) {
   const router = useRouter();
   const ME = useAuthor();
@@ -18,9 +18,9 @@ export default function MemoDecision({ draftId, status, decidedBy, decidedAt, pe
   async function decide(s: "approved" | "dismissed") {
     setBusy(true);
     const now = new Date().toISOString();
-    let where = "sample mode, not saved to a database";
+    let where = "not saved to a database";
     if (persist) {
-      const r = await decideMemo(draftId, s).catch((e: Error) => ({ ok: false, where: "supabase" as const, error: e.message }));
+      const r = await decideMemo(draftId, runId, s).catch((e: Error) => ({ ok: false, where: "supabase" as const, error: e.message }));
       if (!r.ok) { setBusy(false); show(`Could not save: ${r.error}`, false); return; }
       if (r.where === "supabase") where = r.error ?? "saved to the log";
     }

@@ -1,12 +1,17 @@
 """Point-in-time backtest, persistence baseline, Wilson interval, arrears flow."""
 import itertools
 
+import pytest
+
 from engine import backtest as B
 from engine import forecast as F
 from engine import loans as L
 from engine import signals as S
-from engine.config import ARREARS_WRITEOFF_PCT, AS_OF, BACKTEST_CUTOFF
+from engine.config import ARREARS_WRITEOFF_PCT, AS_OF, AUCTIONS, BACKTEST_CUTOFF, CORTILE_DB, LISTINGS
 from engine.pipeline import make_inputs
+
+needs_data = pytest.mark.skipif(not all(p.exists() for p in (CORTILE_DB, LISTINGS, AUCTIONS)),
+                                reason="needs the licensed datasets in data/, which are not in git")
 
 
 def test_wilson_interval():
@@ -17,6 +22,7 @@ def test_wilson_interval():
     assert lo0 == 0.0 and hi0 < 0.5
 
 
+@needs_data
 def test_cutoff_excludes_snapshot_signals():
     """No post-cutoff / snapshot-only kinds at the May cut; November may include them."""
     loans = L.build()
@@ -44,6 +50,7 @@ def test_cutoff_excludes_snapshot_signals():
     assert "vacancy" not in (series_now.get("snapshot_excluded") or [])
 
 
+@needs_data
 def test_no_post_cutoff_ticket_dates_in_cutoff_inputs():
     loans = L.build()
     for loan in loans:
@@ -55,6 +62,7 @@ def test_no_post_cutoff_ticket_dates_in_cutoff_inputs():
                 assert r["month"] <= BACKTEST_CUTOFF or r["month"][:10] <= BACKTEST_CUTOFF
 
 
+@needs_data
 def test_arrears_flow_conversion_at_as_of():
     loans = L.build()
     for loan in loans:
@@ -64,6 +72,7 @@ def test_arrears_flow_conversion_at_as_of():
         assert series["arrears"] <= bal + 1e-9
 
 
+@needs_data
 def test_persistence_baseline_and_score_fields():
     loans = L.build()[:3]
 
@@ -91,6 +100,7 @@ def test_persistence_baseline_and_score_fields():
         assert row["result"] in ("caught", "missed", "false_alarm", "clear")
 
 
+@needs_data
 def test_observed_actual_independent_of_forecast_path():
     loans = L.build()
     loan = loans[0]
@@ -105,6 +115,7 @@ def test_observed_actual_independent_of_forecast_path():
     assert "forecast" not in obs
 
 
+@needs_data
 def test_fixed_book_independent_of_outcomes():
     a = L.pick()[0]
     b = L.pick()[0]
@@ -112,6 +123,7 @@ def test_fixed_book_independent_of_outcomes():
     assert len(L.FIXED_BOOK) == 12
 
 
+@needs_data
 def test_ongoing_btl_rate_is_contractual():
     for loan in L.build():
         if loan["sector"] == "BTL":

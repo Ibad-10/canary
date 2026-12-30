@@ -1,6 +1,6 @@
 """Push engine/out/<run_id>/*.json to Supabase over REST (service-role key, server side only).
 Signals/evidence/steps/drafts have bigserial ids: the local id is dropped on insert and the new ids are
-mapped back into forecasts.drivers (signal_ids, evidence_ids) so citations keep pointing at the right rows."""
+mapped back into the forecasts (signal_ids, evidence_ids on drivers and chart events) so citations keep pointing at the right rows."""
 import json
 import math
 import os
@@ -11,7 +11,8 @@ from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 CHUNK = 400
-CHILD = ("signals", "evidence", "steps", "drafts", "forecasts")  # delete order; forecasts re-inserted after remap
+# delete order: forecasts go first and are inserted last, so a run that has forecasts is always complete (web/src/lib/data.ts relies on it)
+CHILD = ("forecasts", "signals", "evidence", "steps", "drafts")
 
 
 def _clean(o):
@@ -58,7 +59,8 @@ def remap_forecasts(forecasts: list, old: dict, new: dict) -> list:
     out = []
     for f in forecasts:
         f = json.loads(json.dumps(f))
-        for d in f.get("drivers") or []:
+        events = [e for m in (f.get("metrics") or {}).values() for p in (m or {}).get("forecast") or [] for e in p.get("events") or []]
+        for d in (f.get("drivers") or []) + events:
             for key, tbl in (("signal_ids", "signals"), ("evidence_ids", "evidence")):
                 if isinstance(d.get(key), list):
                     d[key] = [maps[tbl].get(i, i) for i in d[key]]
@@ -66,7 +68,9 @@ def remap_forecasts(forecasts: list, old: dict, new: dict) -> list:
     return out
 
 
-def push(run_dir: str) -> None:
+def push(run_dir: str, force: bool = False) -> None:
+    """Replace the run's rows. Refuses when an analyst has already decided one of its drafts, because the local
+    JSON does not hold that decision or its sign-off step; force=True overwrites them anyway."""
     url, key = os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_SERVICE_ROLE_KEY")
     if not key:
         raise RuntimeError("SUPABASE_SERVICE_ROLE_KEY missing")
@@ -85,6 +89,11 @@ def push(run_dir: str) -> None:
             if ret:
                 out += res
         return out
+
+    if not force:
+        for rid in run_ids:
+            if _call("GET", f"{rest}/drafts?run_id=eq.{rid}&status=neq.draft&select=id&limit=1", headers=_headers(key)):
+                raise RuntimeError(f"{rid} already has an analyst decision; syncing again would erase it (--force overrides)")
 
     # parents first (upsert), then replace children for these run ids
     post("runs", t["runs"], upsert_on="id")
@@ -105,7 +114,8 @@ def push(run_dir: str) -> None:
 
 if __name__ == "__main__":
     import sys
-    rd = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent / "out" / "latest"
+    args = [a for a in sys.argv[1:] if a != "--force"]
+    rd = Path(args[0]) if args else Path(__file__).resolve().parent / "out" / "latest"
     t = prepare(rd)
     print("prepared:", {k: len(v) for k, v in t.items() if not k.startswith("_")})
     # offline remap check
@@ -115,7 +125,7 @@ if __name__ == "__main__":
     changed = sum(1 for a, b in zip(t["forecasts"], rf) if a != b)
     print("forecasts with remapped citation ids:", changed)
     if os.getenv("SUPABASE_SERVICE_ROLE_KEY"):
-        push(str(rd))
+        push(str(rd), force="--force" in sys.argv)
         print("pushed")
     else:
         print("SUPABASE_SERVICE_ROLE_KEY missing - push skipped")

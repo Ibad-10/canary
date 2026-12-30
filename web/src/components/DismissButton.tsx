@@ -4,7 +4,7 @@ import { addCorrection } from "@/lib/actions";
 import type { WriteResult } from "@/lib/author";
 import { useToast } from "./Toast";
 
-export default function DismissButton({ loanId, signalKind, persist, readOnly = false }: { loanId: string; signalKind: string; persist: boolean; readOnly?: boolean }) {
+export default function DismissButton({ loanId, signalKind, label, persist, readOnly = false }: { loanId: string; signalKind: string; label: string; persist: boolean; readOnly?: boolean }) {
   const [done, setDone] = useState(false);
   const { toast, show } = useToast();
   async function go() {
@@ -18,7 +18,7 @@ export default function DismissButton({ loanId, signalKind, persist, readOnly = 
     <>
       <span className="block" title={readOnly ? "Read-only public demo" : undefined}>
         <button onClick={go} disabled={done || readOnly} className="btn btn-ghost justify-center w-full">
-          {done ? "Dismissed - Canary will remember" : "Not a concern - dismiss"}
+          {done ? "Dismissed - Canary will remember" : `Not a concern - dismiss ${label.toLowerCase()}`}
         </button>
       </span>
       {toast}
