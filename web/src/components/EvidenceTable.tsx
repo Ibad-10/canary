@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Database, FileText, Flag, Globe, LineChart, List, X } from "lucide-react";
 import type { Evidence, Forecast, Signal, Source } from "@/lib/types";
 import { sourceLabel, valueUnit } from "@/lib/calc";
@@ -40,6 +40,47 @@ export default function EvidenceTable({ loanId, persist, readOnly = false, forec
   const [all, setAll] = useState(false);
   const [cat, setCat] = useState<string>("all");
   const { toast, show } = useToast();
+  const panelRef = useRef<HTMLElement | null>(null);
+  const closeRef = useRef<HTMLButtonElement | null>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
+
+  function openSource(row: Row) {
+    triggerRef.current = document.activeElement as HTMLElement | null;
+    setOpen(row);
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    const panel = panelRef.current;
+    closeRef.current?.focus();
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setOpen(null);
+        return;
+      }
+      if (event.key !== "Tab" || !panel) return;
+      const focusables = panel.querySelectorAll<HTMLElement>("button, a[href], textarea, input, select");
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      triggerRef.current?.focus();
+      triggerRef.current = null;
+    };
+  }, [open]);
   const rows = useMemo<Row[]>(() => {
     const whySig = new Map<number, string>(), whyEv = new Map<number, string>();
     for (const d of forecast.drivers ?? []) {
@@ -101,7 +142,7 @@ export default function EvidenceTable({ loanId, persist, readOnly = false, forec
                     <td className="px-4 py-3 max-w-[360px]"><div className="font-medium">{r.finding}</div><div className="text-[12px] text-sub mt-0.5">{r.sub}</div></td>
                     <td className="text-right tnum font-semibold px-2 py-3 whitespace-nowrap">{r.value}</td>
                     <td className={`pl-8 py-3 max-w-[300px] ${r.hot ? "text-ink" : "text-sub"}`}>{r.why}</td>
-                    <td className="px-4 py-3"><button className="src" onClick={() => setOpen(r)} aria-haspopup="dialog"><Icon className="w-3 h-3" aria-hidden="true" />{r.label}</button></td>
+                    <td className="px-4 py-3"><button className="src" onClick={() => openSource(r)} aria-haspopup="dialog"><Icon className="w-3 h-3" aria-hidden="true" />{r.label}</button></td>
                   </tr>
                 );
               })}
@@ -116,14 +157,14 @@ export default function EvidenceTable({ loanId, persist, readOnly = false, forec
         </div>
       )}
       <div className={`fixed inset-0 bg-ink/20 z-40 transition-opacity ${open ? "opacity-100" : "opacity-0 pointer-events-none"}`} onClick={() => setOpen(null)} />
-      <aside className="fixed top-0 right-0 bottom-0 w-[min(420px,100vw)] bg-white border-l border-line z-50 flex flex-col transition-transform duration-[450ms]"
+      <aside ref={panelRef} className="fixed top-0 right-0 bottom-0 w-[min(420px,100vw)] bg-white border-l border-line z-50 flex flex-col transition-transform duration-[450ms]"
         style={{ transform: open ? "none" : "translateX(105%)", boxShadow: "-24px 0 48px -24px rgba(30,29,26,.25)", transitionTimingFunction: "var(--ease)" }}
         role="dialog" aria-modal="true" aria-label="Source" aria-hidden={!open}>
         {open && (
           <>
             <div className="flex items-center gap-2 px-6 h-14 border-b border-line">
               <span className="text-[12px] text-sub">Source</span><span className="pill p-neutral">{open.label}</span>
-              <button className="ml-auto btn btn-ghost !w-8 !px-0 justify-center" onClick={() => setOpen(null)} aria-label="Close source"><X className="w-4 h-4" aria-hidden="true" /></button>
+              <button ref={closeRef} className="ml-auto btn btn-ghost !w-8 !px-0 justify-center" onClick={() => setOpen(null)} aria-label="Close source"><X className="w-4 h-4" aria-hidden="true" /></button>
             </div>
             <div className="p-6 overflow-y-auto flex-1">
               <p className="text-[13px] text-sub">{open.sub}</p>
